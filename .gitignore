@@ -1,14 +1,4 @@
-# Build scripts (not needed for the hosted site)
-scale_clusters_*.py
-generate_seed_clusters.py
-validate_clusters.py
-build_map.py
-scale_clusters_final_topup.py
-
-# Raw data (embedded in index.html already)
-clusters.json
-
-# Claude Code
+# Claude Code internals
 .claude/
 
 # macOS
