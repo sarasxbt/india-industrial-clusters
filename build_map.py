@@ -374,6 +374,14 @@ html,body{{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);ove
 .scale-bar-bg{{background:#f1f5f9;border-radius:4px;height:6px;overflow:hidden;}}
 .scale-bar-fill{{height:100%;border-radius:4px;background:linear-gradient(90deg,#6366f1,#8b5cf6);}}
 .scale-note{{font-size:10px;color:#9ca3af;margin-top:4px;}}
+.fed-list{{display:flex;flex-direction:column;gap:6px;}}
+.fed-item{{background:#fff;border:1px solid #e5e7eb;border-radius:9px;padding:9px 12px;}}
+.fed-name{{font-size:12px;font-weight:700;color:#0f172a;margin-bottom:2px;}}
+.fed-meta{{display:flex;align-items:center;gap:8px;margin-top:3px;flex-wrap:wrap;}}
+.fed-type{{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#9ca3af;background:#f1f5f9;padding:2px 7px;border-radius:5px;}}
+.fed-link{{font-size:11px;color:#6366f1;text-decoration:none;font-weight:600;}}
+.fed-link:hover{{text-decoration:underline;}}
+.pub-tag{{font-size:11px;font-weight:500;background:#fff8f0;border:1px solid #fed7aa;color:#c2410c;padding:4px 10px;border-radius:7px;}}
 
 /* ═══ LEGEND ════════════════════════════════════════════════════════════ */
 #legend{{
@@ -566,6 +574,10 @@ html,body{{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);ove
       <div class="sec-label"><em>🏭</em> Products Made Here</div>
       <div class="tags" id="pp-products"></div>
     </div>
+    <div class="sec" id="sec-all-sectors" style="display:none">
+      <div class="sec-label"><em>🏗️</em> All Industries at this Cluster</div>
+      <div class="tags" id="pp-all-sectors"></div>
+    </div>
     <div class="sec">
       <div class="sec-label"><em>📊</em> Business Scale &amp; Market Size</div>
       <div class="sec-body" id="pp-scale"></div>
@@ -575,8 +587,16 @@ html,body{{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);ove
       <div class="tags" id="pp-partners"></div>
     </div>
     <div class="sec">
-      <div class="sec-label"><em>🏢</em> Key Players &amp; Anchor Firms</div>
-      <div class="tags" id="pp-players"></div>
+      <div class="sec-label"><em>🔵</em> Private Players</div>
+      <div class="tags" id="pp-private-players"></div>
+    </div>
+    <div class="sec" id="sec-public-players" style="display:none">
+      <div class="sec-label"><em>🟡</em> Public / Govt Players</div>
+      <div class="tags" id="pp-public-players"></div>
+    </div>
+    <div class="sec" id="sec-federations" style="display:none">
+      <div class="sec-label"><em>🏛️</em> Federations &amp; Industry Bodies</div>
+      <div class="fed-list" id="pp-federations"></div>
     </div>
     <div class="sec">
       <div class="sec-label"><em>🔗</em> Why This Cluster Exists — The Synergy Story</div>
@@ -677,12 +697,12 @@ const BOUNDARY_STYLE_TOPO  = {{ color:'rgba(80,40,10,0.5)', weight:1, fill:false
 
 async function loadBoundaries() {{
   try {{
-    const r = await fetch('https://raw.githubusercontent.com/Subhash9325/GeoJson-Data-of-Indian-States/master/Indian_States');
+    const r = await fetch('./India_States_GOI.geojson');
     const gj = await r.json();
     boundaryLayer = L.geoJSON(gj, {{
       style: getBoundaryStyle,
       onEachFeature(feature, layer) {{
-        const name = feature.properties?.NAME_1 || feature.properties?.st_nm || '';
+        const name = feature.properties?.ST_NM || feature.properties?.NAME_1 || feature.properties?.st_nm || '';
         if (name) layer.bindTooltip(name, {{ className:'state-tip', sticky:true, direction:'center' }});
       }}
     }});
@@ -879,6 +899,16 @@ function openPanel() {{
   const prods = Array.isArray(c.products) ? c.products : [c.products];
   document.getElementById('pp-products').innerHTML = prods.map(p=>`<span class="tag">${{p}}</span>`).join('');
 
+  // all sectors
+  const allSectors = c.all_sectors && c.all_sectors.length ? c.all_sectors : [];
+  const secAS = document.getElementById('sec-all-sectors');
+  if (allSectors.length) {{
+    secAS.style.display = '';
+    document.getElementById('pp-all-sectors').innerHTML = allSectors.map(s=>`<span class="tag">${{s}}</span>`).join('');
+  }} else {{
+    secAS.style.display = 'none';
+  }}
+
   document.getElementById('pp-scale').textContent = c.business_size_approx;
 
   // partners
@@ -886,9 +916,42 @@ function openPanel() {{
   document.getElementById('pp-partners').innerHTML =
     ptrs.map(p=>`<span class="tag accent" style="--c:${{col}}">${{p}}</span>`).join('');
 
-  // players
-  const plrs = Array.isArray(c.major_players) ? c.major_players : [c.major_players];
-  document.getElementById('pp-players').innerHTML = plrs.map(p=>`<span class="tag">${{p}}</span>`).join('');
+  // private players (new field, falls back to major_players)
+  const privPlrs = c.private_sector_players && c.private_sector_players.length
+    ? c.private_sector_players
+    : (Array.isArray(c.major_players) ? c.major_players : [c.major_players]);
+  document.getElementById('pp-private-players').innerHTML = privPlrs.map(p=>`<span class="tag">${{p}}</span>`).join('');
+
+  // public players
+  const pubPlrs = c.public_sector_players && c.public_sector_players.length ? c.public_sector_players : [];
+  const secPub = document.getElementById('sec-public-players');
+  if (pubPlrs.length) {{
+    secPub.style.display = '';
+    document.getElementById('pp-public-players').innerHTML = pubPlrs.map(p=>`<span class="pub-tag">${{p}}</span>`).join('');
+  }} else {{
+    secPub.style.display = 'none';
+  }}
+
+  // federations
+  const feds = c.federations && c.federations.length ? c.federations : [];
+  const secFed = document.getElementById('sec-federations');
+  if (feds.length) {{
+    secFed.style.display = '';
+    document.getElementById('pp-federations').innerHTML = feds.map(fed => {{
+      const link = fed.website
+        ? `<a class="fed-link" href="${{fed.website}}" target="_blank" rel="noopener">${{fed.website.replace(/^https?:\\/\\//, '')}} ↗</a>`
+        : '';
+      return `<div class="fed-item">
+        <div class="fed-name">${{fed.name}}</div>
+        <div class="fed-meta">
+          ${{fed.type ? `<span class="fed-type">${{fed.type}}</span>` : ''}}
+          ${{link}}
+        </div>
+      </div>`;
+    }}).join('');
+  }} else {{
+    secFed.style.display = 'none';
+  }}
 
   document.getElementById('pp-synergy').textContent = c.cluster_synergies;
 

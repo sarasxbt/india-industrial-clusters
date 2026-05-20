@@ -39,7 +39,10 @@ for i, c in enumerate(unique_data):
 # --- 4. Quality check: flag missing required fields ---
 required_fields = ["name","location","category","products","major_trading_partners",
                     "business_size_approx","major_players","cluster_synergies","year_of_existence_origin"]
+# Phase-2 enrichment fields (optional but reported if missing)
+enrichment_fields = ["federations","all_sectors","private_sector_players","public_sector_players"]
 issues = []
+enrichment_missing = 0
 for c in unique_data:
     for field in required_fields:
         if field not in c or not c[field]:
@@ -47,6 +50,8 @@ for c in unique_data:
     loc = c.get("location", {})
     if not loc.get("approx_lat") or not loc.get("approx_lng"):
         issues.append(f"[{c['id']}] {c['name']} → missing lat/lng")
+    if not all(f in c for f in enrichment_fields):
+        enrichment_missing += 1
 
 if issues:
     print(f"\n⚠ Quality issues ({len(issues)}):")
@@ -54,6 +59,11 @@ if issues:
         print(f"  {i}")
 else:
     print("\n✅ All quality checks passed!")
+
+if enrichment_missing:
+    print(f"ℹ  {enrichment_missing}/{len(unique_data)} clusters not yet enriched (run enrich_clusters.py)")
+else:
+    print(f"✅ All clusters have Phase-2 enrichment fields")
 
 # --- 5. Save cleaned file ---
 with open(file_path, "w", encoding="utf-8") as f:
